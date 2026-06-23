@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# Data artifacts
+data/raw/gtfs_rio.zip
+data/raw/gtfs/
+data/processed/
+outputs/figures/
+outputs/tables/

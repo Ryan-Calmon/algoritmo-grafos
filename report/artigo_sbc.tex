@@ -1,0 +1,244 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{hyperref}
+
+\newtheorem{definition}{Definição}
+\newtheorem{theorem}{Teorema}
+
+\sloppy
+
+\title{Aplicação de Fluxo Máximo em Redes de Transporte Urbano:\\Modelagem e Análise da Rede BRT do Rio de Janeiro}
+
+\author{Ryan de Andrade Calmon\inst{1}, Davi Costa Pereira\inst{1}}
+
+\address{CEFET-RJ -- Centro Federal de Educação Tecnológica Celso Suckow da Fonseca
+  \email{\{ryan.calmon, davi.pereira\}@aluno.cefet-rj.br}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+  This paper applies the maximum flow problem to model and analyze the BRT (Bus Rapid Transit) network of Rio de Janeiro. Using official GTFS data, we build a directed graph with capacity constraints derived from trip frequency and apply the Edmonds-Karp algorithm to compute maximum flow for representative origin-destination scenarios. The minimum cut analysis identifies two critical bottleneck segments, and progressive node removal demonstrates extreme structural vulnerability: only 2 removals disconnect all tested scenarios.
+\end{abstract}
+
+\begin{resumo}
+  Este trabalho aplica o problema de fluxo máximo para modelar e analisar a rede BRT do Rio de Janeiro. A partir de dados oficiais GTFS, construímos um grafo direcionado com capacidades derivadas da frequência de viagens e aplicamos o algoritmo de Edmonds-Karp para calcular o fluxo máximo em cenários origem-destino representativos. A análise de corte mínimo identifica dois segmentos-gargalo distintos, e a remoção progressiva de nós demonstra vulnerabilidade estrutural extrema: apenas 2 remoções desconectam todos os cenários analisados.
+\end{resumo}
+
+%% ============================================================
+\section{Introdução}
+
+A mobilidade urbana em grandes metrópoles brasileiras depende de redes de transporte público com alta capacidade e resiliência a falhas operacionais. No Rio de Janeiro, o sistema BRT (Bus Rapid Transit), composto pelos corredores TransCarioca, TransOeste, TransOlímpica e TransBrasil, opera como espinha dorsal da integração entre regiões periféricas e polos de alta demanda.
+
+A teoria de grafos oferece ferramentas analíticas precisas para esse contexto: o problema de fluxo máximo quantifica a capacidade de transporte entre pares origem-destino, enquanto o teorema do corte mínimo localiza os segmentos que limitam essa capacidade.
+
+Este trabalho tem como objetivos: (i)~modelar a rede BRT como grafo direcionado com capacidades, a partir de dados GTFS oficiais; (ii)~calcular o fluxo máximo para cenários representativos utilizando Edmonds-Karp; (iii)~identificar gargalos via corte mínimo; (iv)~avaliar a robustez sob remoção progressiva de nós críticos.
+
+As contribuições principais são: pipeline reprodutível de análise, identificação de dois segmentos-gargalo distintos e demonstração quantitativa da vulnerabilidade estrutural do sistema.
+
+%% ============================================================
+\section{Conceitos Básicos, Definições e Trabalhos Relacionados}
+
+\begin{definition}[Rede de Fluxo]
+Uma rede de fluxo é uma tupla $(G, c, s, t)$, onde $G = (V, E)$ é um grafo direcionado, $c: E \to \mathbb{R}_{\geq 0}$ é a função de capacidade, $s \in V$ é a fonte e $t \in V$ é o sumidouro.
+\end{definition}
+
+\begin{definition}[Fluxo Factível]
+Um fluxo factível em $(G, c, s, t)$ é uma função $f: E \to \mathbb{R}_{\geq 0}$ tal que:
+\begin{enumerate}
+    \item Restrição de capacidade: $0 \leq f(u,v) \leq c(u,v)$, $\forall (u,v) \in E$.
+    \item Conservação de fluxo: $\sum_{(u,v) \in E} f(u,v) = \sum_{(v,w) \in E} f(v,w)$, $\forall v \in V \setminus \{s,t\}$.
+\end{enumerate}
+O valor do fluxo é $|f| = \sum_{(s,v) \in E} f(s,v) - \sum_{(v,s) \in E} f(v,s)$.
+\end{definition}
+
+\begin{definition}[Corte $s$-$t$]
+Um corte $s$-$t$ é uma partição $(S, T)$ de $V$ com $s \in S$ e $t \in T$. Sua capacidade é $c(S,T) = \sum_{\substack{u \in S, v \in T \\ (u,v) \in E}} c(u,v)$.
+\end{definition}
+
+\begin{theorem}[Max-Flow Min-Cut \cite{ford1956}]
+Em qualquer rede de fluxo, $\max_{f} |f| = \min_{(S,T)} c(S,T)$.
+\end{theorem}
+
+\subsection{Algoritmo de Edmonds-Karp}
+
+O algoritmo de Edmonds-Karp \cite{edmonds1972} implementa Ford-Fulkerson com BFS na rede residual, garantindo complexidade $O(V \cdot E^2)$.
+
+\begin{algorithm}
+\caption{Edmonds-Karp}
+\begin{algorithmic}[1]
+\Require Rede $(G, c, s, t)$
+\State $f(u,v) \gets 0$ para toda aresta $(u,v)$
+\While{$\exists$ caminho $P$ de $s$ a $t$ em $G_f$ (via BFS)}
+    \State $\delta \gets \min\{c_f(u,v) : (u,v) \in P\}$
+    \For{cada aresta $(u,v)$ em $P$}
+        \State $f(u,v) \gets f(u,v) + \delta$
+        \State $f(v,u) \gets f(v,u) - \delta$
+    \EndFor
+\EndWhile
+\State \Return $f$
+\end{algorithmic}
+\end{algorithm}
+
+Para a rede estudada ($|V| = 341$, $|E| = 516$), o limite superior é $O(341 \times 516^2) \approx 9{,}08 \times 10^7$ operações.
+
+\subsection{Trabalhos Relacionados}
+
+Santos et al.~\cite{santos2024} aplicaram Ford-Fulkerson para otimização de tráfego urbano, demonstrando a utilidade do fluxo máximo para identificar vias congestionadas. Derrible e Kennedy~\cite{derrible2010} utilizaram métricas de centralidade para avaliar a robustez de redes metroviárias. O presente trabalho estende essas abordagens ao utilizar dados reais GTFS e incorporar análise de degradação progressiva.
+
+%% ============================================================
+\section{Metodologia e Implementação}
+
+\subsection{Fonte de Dados}
+
+Utilizou-se o feed GTFS do Rio de Janeiro~\cite{datario2026}, disponibilizado pela Prefeitura no portal Data.Rio sob licença CC BY 4.0. O feed contém informações de rotas, viagens, paradas e horários dos serviços de ônibus e BRT.
+
+\subsection{Recorte e Pré-processamento}
+
+O recorte adotado foi o sistema BRT, identificado por \texttt{route\_type = 702} (código GTFS estendido). O pré-processamento consistiu em: (1)~leitura das tabelas GTFS; (2)~filtragem de viagens BRT; (3)~ordenação por \texttt{stop\_sequence}; (4)~criação de arestas dirigidas entre paradas consecutivas; (5)~agregação para cálculo de frequência.
+
+\subsection{Modelagem em Grafo}
+
+A rede foi modelada como digrafo $G = (V, E)$:
+\begin{itemize}
+    \item \textbf{Nós} ($|V| = 341$): paradas BRT.
+    \item \textbf{Arestas} ($|E| = 516$): segmentos dirigidos entre paradas consecutivas.
+    \item \textbf{Capacidade}: $c(e) = f_{\text{viagens}}(e) \times C_{\text{veículo}}$, com $C_{\text{veículo}} = 80$ pass/viagem.
+\end{itemize}
+
+\subsection{Seleção de Cenários}
+
+Critérios: alta centralidade combinada (grau + betweenness), distância geográfica $\geq 5$~km, existência de caminho dirigido, e diversidade (cada nó máx. 2 vezes, sem pares reversos nem plataformas duplicadas).
+
+\subsection{Implementação}
+
+Python 3.12 com \texttt{pandas}, \texttt{networkx} (Edmonds-Karp) e \texttt{matplotlib}. Pipeline reprodutível executável por comando único.
+
+%% ============================================================
+\section{Resultados}
+
+\subsection{Fluxo Máximo por Cenário}
+
+\begin{table}[h]
+\centering
+\caption{Resultados de fluxo máximo por cenário OD.}
+\begin{tabular}{clllcc}
+\toprule
+\# & Origem & Destino & Fluxo & Corte & Tempo (ms) \\
+\midrule
+1 & Terminal Aroldo Melodia & Santa Veridiana & 320 & 320 & 4,76 \\
+2 & Terminal Aroldo Melodia & Terminal Pingo d'Água & 320 & 320 & 3,12 \\
+3 & Santa Veridiana & Fiocruz & 480 & 480 & 4,00 \\
+4 & Fiocruz & Terminal Pingo d'Água & 320 & 320 & 3,23 \\
+5 & Santa Luzia & Magarça & 160 & 160 & 3,93 \\
+\bottomrule
+\end{tabular}
+\label{tab:maxflow}
+\end{table}
+
+Em todos os cenários, max-flow = min-cut, confirmando o Teorema~1.
+
+\subsection{Gargalos Identificados}
+
+\begin{table}[h]
+\centering
+\caption{Segmentos de corte mínimo identificados.}
+\begin{tabular}{llcc}
+\toprule
+Gargalo & Segmento & Capacidade & Cenários \\
+\midrule
+G1  & Tapebuias $\to$ Salvador Allende & 320 & 1, 2, 4 \\
+G1' & Salvador Allende $\to$ Tapebuias & 480 & 3 \\
+G2  & Santa Luzia $\to$ Penha I & 160 & 5 \\
+\bottomrule
+\end{tabular}
+\label{tab:mincut}
+\end{table}
+
+O segmento Tapebuias--Salvador Allende funciona como ponte entre sub-redes oeste e leste. O segmento Santa Luzia--Penha~I limita o corredor norte com capacidade ainda menor.
+
+\subsection{Robustez}
+
+\begin{table}[h]
+\centering
+\caption{Degradação progressiva por remoção de nós (ordenados por betweenness).}
+\begin{tabular}{ccc}
+\toprule
+Nós removidos & Cenários ativos & Cenários desconectados \\
+\midrule
+0 & 5 & 0 \\
+1 & 3 & 2 \\
+2 & 0 & 5 \\
+\bottomrule
+\end{tabular}
+\label{tab:robustez}
+\end{table}
+
+Com apenas 2 remoções, todos os cenários ficam desconectados (fluxo = 0), evidenciando vulnerabilidade estrutural extrema.
+
+\subsection{Discussão}
+
+A rede BRT, apesar de extensa (30 rotas), possui topologia com poucos pontos de estrangulamento. Os resultados sugerem: linhas alternativas contornando Tapebuias--Salvador Allende, reforço de frequência nos trechos críticos, e planejamento de contingência para os nós de maior intermediação.
+
+%% ============================================================
+\section{Conclusão}
+
+Este trabalho demonstrou a aplicabilidade do fluxo máximo para análise de redes de transporte público. Utilizando GTFS e Edmonds-Karp, quantificamos limites de capacidade (160--480), localizamos gargalos estruturais e demonstramos que 2 remoções de nós colapsam a rede. Como trabalhos futuros: incorporar variação temporal, calibrar capacidades com demanda observada e estender a outros recortes.
+
+%% ============================================================
+\bibliographystyle{sbc}
+\begin{thebibliography}{8}
+
+\bibitem{santos2024}
+Santos, L.~P. et~al.
+\newblock Otimização do tráfego urbano utilizando o algoritmo de Ford-Fulkerson: uma abordagem para reduzir congestionamentos em cidades.
+\newblock {\em Revista Interdisciplinar de Pesquisa em Engenharia} (RIPE/UnB), v.~10, n.~4, 2024.
+
+\bibitem{gtfs2026}
+Google Developers.
+\newblock GTFS Schedule Reference.
+\newblock Disponível em: \url{https://gtfs.org/schedule/reference/}. Acesso em: jun. 2026.
+
+\bibitem{cormen2022}
+Cormen, T.~H.; Leiserson, C.~E.; Rivest, R.~L.; Stein, C.
+\newblock {\em Introduction to Algorithms}.
+\newblock 4.~ed. Cambridge: MIT Press, 2022.
+
+\bibitem{ahuja1993}
+Ahuja, R.~K.; Magnanti, T.~L.; Orlin, J.~B.
+\newblock {\em Network Flows: Theory, Algorithms, and Applications}.
+\newblock Englewood Cliffs: Prentice Hall, 1993.
+
+\bibitem{ford1956}
+Ford, L.~R.; Fulkerson, D.~R.
+\newblock Maximal flow through a network.
+\newblock {\em Canadian Journal of Mathematics}, v.~8, p.~399--404, 1956.
+
+\bibitem{edmonds1972}
+Edmonds, J.; Karp, R.~M.
+\newblock Theoretical improvements in algorithmic efficiency for network flow problems.
+\newblock {\em Journal of the ACM}, v.~19, n.~2, p.~248--264, 1972.
+
+\bibitem{derrible2010}
+Derrible, S.; Kennedy, C.
+\newblock The complexity and robustness of metro networks.
+\newblock {\em Physica A: Statistical Mechanics and its Applications}, v.~389, n.~17, p.~3678--3691, 2010.
+
+\bibitem{datario2026}
+Prefeitura da Cidade do Rio de Janeiro.
+\newblock GTFS do Rio de Janeiro. Data.Rio.
+\newblock Disponível em: \url{https://www.data.rio/datasets/8ffe62ad3b2f42e49814bf941654ea6c/}. Acesso em: jun. 2026.
+
+\end{thebibliography}
+
+\end{document}
